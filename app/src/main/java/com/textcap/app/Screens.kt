@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.TextField
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Image
@@ -381,13 +382,15 @@ fun SettingsScreen(prefs: AppPrefs, onBack: () -> Unit) {
     var model by remember { mutableStateOf(prefs.model) }
     var autoDrive by remember { mutableStateOf(prefs.autoDrive) }
     var cropFirst by remember { mutableStateOf(prefs.cropFirst) }
-    var joinLines by remember { mutableStateOf(prefs.joinLines) }
+    var layout by remember { mutableStateOf(prefs.layoutMode) }
+    var slashWords by remember { mutableStateOf(prefs.slashWords) }
     var caps by remember { mutableStateOf(prefs.extraCaps) }
     var showKey by remember { mutableStateOf(false) }
 
     fun saveAndBack() {
         prefs.apiKey = apiKey; prefs.model = model; prefs.autoDrive = autoDrive
-        prefs.cropFirst = cropFirst; prefs.extraCaps = caps; prefs.joinLines = joinLines
+        prefs.cropFirst = cropFirst; prefs.extraCaps = caps; prefs.layoutMode = layout; prefs.slashWords = slashWords
+        OcrFixes.extraTerms = prefs.slashWordList()
         ReportFormatter.extraCaps = prefs.extraCapsSet()
         onBack()
     }
@@ -407,8 +410,21 @@ fun SettingsScreen(prefs: AppPrefs, onBack: () -> Unit) {
         ) {
             Section("Scanning")
             SwitchRow("Crop each image before reading", cropFirst) { cropFirst = it }
-            SwitchRow("Join printed lines into paragraphs", joinLines) { joinLines = it }
-            Hint("Turn off to keep every printed line separate (useful for tables and forms).")
+            Text("Text layout after scanning", style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LayoutMode.entries.forEach { m ->
+                    FilterChip(selected = layout == m, onClick = { layout = m }, label = { Text(m.label) })
+                }
+            }
+            Hint("Paragraphs: joins printed lines (newspapers, letters). Keep lines: one printed line per line. " +
+                "Keep layout: rebuilds rows and columns (tables, forms). You can also switch on the crop screen.")
+            OutlinedTextField(
+                slashWords, { slashWords = it },
+                label = { Text("Extra words with \"/\" to repair") },
+                placeholder = { Text("e.g. NB/SUB L/HAV") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Hint("Common ones (DIL/SIL, M/O, F/O, PET/CT, NK/DVR, dates…) are already fixed automatically.")
 
             Section("Gemini AI")
             OutlinedTextField(

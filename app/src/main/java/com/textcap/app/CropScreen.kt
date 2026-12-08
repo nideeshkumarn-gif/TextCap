@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.textcap.app
 
 import android.content.Context
@@ -26,6 +28,8 @@ import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +93,8 @@ fun CropScreen(
     onCropped: (Bitmap) -> Unit,
     onUseAllAsIs: () -> Unit,
     onCancel: () -> Unit,
+    layoutMode: LayoutMode = LayoutMode.Paragraphs,
+    onLayoutMode: (LayoutMode) -> Unit = {},
 ) {
     var bmp by remember(bitmap) { mutableStateOf(bitmap) }
     // crop rectangle as fractions of the image: left, top, right, bottom
@@ -222,6 +228,24 @@ fun CropScreen(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
+        // How the text should be arranged
+        Row(
+            Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LayoutMode.entries.forEach { m ->
+                FilterChip(
+                    selected = layoutMode == m,
+                    onClick = { onLayoutMode(m) },
+                    label = { Text(m.label) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        labelColor = Color.White.copy(alpha = 0.8f),
+                        selectedLabelColor = Color.Black,
+                        selectedContainerColor = Color.White,
+                    ),
+                )
+            }
+        }
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)

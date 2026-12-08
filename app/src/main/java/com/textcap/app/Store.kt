@@ -120,9 +120,20 @@ class AppPrefs(ctx: Context) {
         get() = p.getBoolean("autoDrive", false)
         set(v) = p.edit().putBoolean("autoDrive", v).apply()
 
-    var joinLines: Boolean
-        get() = p.getBoolean("joinLines", true)
-        set(v) = p.edit().putBoolean("joinLines", v).apply()
+    /** How scanned text is arranged (paragraphs / keep lines / keep layout). */
+    var layoutMode: LayoutMode
+        get() = p.getString("layoutMode", null)
+            ?.let { s -> LayoutMode.entries.firstOrNull { it.name == s } }
+            ?: if (p.getBoolean("joinLines", true)) LayoutMode.Paragraphs else LayoutMode.Lines
+        set(v) = p.edit().putString("layoutMode", v.name).apply()
+
+    /** Extra words containing "/" that OCR should repair (e.g. "NB/SUB"). */
+    var slashWords: String
+        get() = p.getString("slashWords", "") ?: ""
+        set(v) = p.edit().putString("slashWords", v).apply()
+
+    fun slashWordList(): List<String> =
+        slashWords.split(Regex("[\\s,]+")).map { it.trim() }.filter { '/' in it }
 
     var cropFirst: Boolean
         get() = p.getBoolean("cropFirst", true)

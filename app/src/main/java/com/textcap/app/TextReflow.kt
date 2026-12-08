@@ -1,5 +1,12 @@
 package com.textcap.app
 
+/** How scanned text is arranged. */
+enum class LayoutMode(val label: String) {
+    Paragraphs("Paragraphs"),   // printed lines re-joined into flowing paragraphs
+    Lines("Keep lines"),        // one printed line per line
+    Layout("Keep layout"),      // rows and columns rebuilt from positions (tables, forms)
+}
+
 /** One line of OCR text with its position on the page (pixels). */
 data class OcrLine(
     val text: String,
@@ -69,5 +76,50 @@ object TextReflow {
             prev = line
         }
         return paras.joinToString("\n") { it.toString() }
+    }
+
+    /** One printed line per line, top to bottom, left column before right column. */
+    fun keepLines(lines: List<OcrLine>): String = keepLayout(lines, align = false)
+
+    /**
+     * Rebuilds the page as rows: pieces of text at the same height go on one line,
+     * with spaces standing in for the horizontal gaps (tables, forms, label/value pairs).
+     */
+    fun keepLayout(lines: List<OcrLine>, align: Boolean = true): String {
+        val ls = lines.filter { it.text.isNotBlank() }
+        if (ls.isEmpty()) return ""
+        val heights = ls.map { it.bottom - it.top }.filter { it > 0 }.sorted()
+        val h = if (heights.isEmpty()) 20 else heights[heights.size / 2]
+        val widths = ls.filter { it.text.trim().length >= 3 && it.right > it.left }
+            .map { (it.right - it.left).toFloat() / it.text.trim().length }.sorted()
+        val charW = if (widths.isEmpty()) h * 0.5f else widths[widths.size / 2]
+        val minLeft = ls.minOf { it.left }
+
+        // Group into rows by vertical centre
+        val rows = ArrayList<MutableList<OcrLine>>()
+        for (l in ls.sortedBy { (it.top + it.bottom) / 2 }) {
+            val c = (l.top + l.bottom) / 2
+            val row = rows.lastOrNull()
+            val rc = row?.let { r -> r.sumOf { (it.top + it.bottom) / 2 } / r.size }
+            if (row != null && rc != null && kotlin.math.abs(c - rc) < h * 0.55) row += l else rows += mutableListOf(l)
+        }
+
+        val out = StringBuilder()
+        var prevBottom: Int? = null
+        for (row in rows) {
+            val top = row.minOf { it.top }
+            if (align && prevBottom != null && top - prevBottom > h * 1.2) out.append('\n')  // keep visible gaps
+            val sb = StringBuilder()
+            for (l in row.sortedBy { it.left }) {
+                val col = if (align) ((l.left - minLeft) / charW).toInt() else 0
+                if (sb.isNotEmpty() && !align) sb.append("   ")
+                else if (sb.isNotEmpty()) sb.append(if (col - sb.length > 1) " ".repeat(col - sb.length) else "   ")
+                else if (col > 0) sb.append(" ".repeat(minOf(col, 40)))
+                sb.append(l.text.trim())
+            }
+            out.append(sb.toString().trimEnd()).append('\n')
+            prevBottom = row.maxOf { it.bottom }
+        }
+        return out.toString().trimEnd('\n')
     }
 }

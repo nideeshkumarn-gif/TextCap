@@ -198,7 +198,12 @@ fun TextCapScreen() {
     var saveMenu by remember { mutableStateOf(false) }
 
     val activity = context as Activity
-    val prefs = remember { AppPrefs(context).also { ReportFormatter.extraCaps = it.extraCapsSet() } }
+    val prefs = remember {
+        AppPrefs(context).also {
+            ReportFormatter.extraCaps = it.extraCapsSet()
+            OcrFixes.extraTerms = it.slashWordList()
+        }
+    }
     var entries by remember { mutableStateOf(HistoryStore.list(context)) }
     var entryId by rememberSaveable { mutableStateOf<String?>(null) }
     var entryKind by rememberSaveable { mutableStateOf("Scan") }
@@ -214,6 +219,7 @@ fun TextCapScreen() {
     var prompts by remember { mutableStateOf(prefs.prompts) }
     var pendingDrive by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     var showFormat by rememberSaveable { mutableStateOf(false) }
+    var layoutMode by remember { mutableStateOf(prefs.layoutMode) }
     var spans by rememberSaveable(stateSaver = SpansSaver) { mutableStateOf(emptyList<InlineSpan>()) }
     val undoStack = remember { mutableStateListOf<Snap>() }
     val redoStack = remember { mutableStateListOf<Snap>() }
@@ -399,7 +405,7 @@ fun TextCapScreen() {
         scope.launch {
             busy = true
             try {
-                val result = OcrEngine.recognize(bmp, prefs.joinLines)
+                val result = OcrEngine.recognize(bmp, layoutMode)
                 makeThumb(bmp)
                 if (result.isNotBlank()) appendText(result)
                 else snackbar.showSnackbar("No text found in that image. Try a sharper, well-lit photo.")
@@ -424,7 +430,7 @@ fun TextCapScreen() {
             var found = 0
             for (uri in uris) {
                 try {
-                    val result = OcrEngine.recognize(context, uri, prefs.joinLines)
+                    val result = OcrEngine.recognize(context, uri, layoutMode)
                     if (result.isNotBlank()) {
                         appendText(result)
                         found++
@@ -449,7 +455,7 @@ fun TextCapScreen() {
                 try {
                     val bmp = ImageUtils.load(context, uri)
                     makeThumb(bmp)
-                    val r = OcrEngine.recognize(bmp, prefs.joinLines)
+                    val r = OcrEngine.recognize(bmp, layoutMode)
                     if (r.isNotBlank()) appendText(r)
                 } catch (e: Exception) {
                     snackbar.showSnackbar("Couldn't read an image: ${e.localizedMessage}")
@@ -609,7 +615,7 @@ fun TextCapScreen() {
 
     // --- UI --------------------------------------------------------------
     if (showSettings) {
-        SettingsScreen(prefs) { showSettings = false }
+        SettingsScreen(prefs) { showSettings = false; layoutMode = prefs.layoutMode }
         return
     }
     if (cropQueue.isNotEmpty()) {
@@ -621,6 +627,8 @@ fun TextCapScreen() {
             onCropped = { bmp -> cropQueue = cropQueue.drop(1); readBitmap(bmp) },
             onUseAllAsIs = { readQueueAsIs() },
             onCancel = { cropQueue = emptyList() },
+            layoutMode = layoutMode,
+            onLayoutMode = { layoutMode = it; prefs.layoutMode = it },
         )
         return
     }
