@@ -62,8 +62,8 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 object ImageUtils {
-    /** Loads an image the right way up (EXIF rotation applied), at most ~2400 px on the long side. */
-    suspend fun load(ctx: Context, uri: Uri, maxSide: Int = 2400): Bitmap = withContext(Dispatchers.IO) {
+    /** Loads an image the right way up (EXIF rotation applied), at most ~3200 px on the long side. */
+    suspend fun load(ctx: Context, uri: Uri, maxSide: Int = 3200): Bitmap = withContext(Dispatchers.IO) {
         val src = ImageDecoder.createSource(ctx.contentResolver, uri)
         ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

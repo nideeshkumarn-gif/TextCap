@@ -37,8 +37,46 @@ object OcrFixes {
     private val BEFORE_WORD = Regex("(?<=[A-Z]{2})[I|](?=(?:$JOIN_WORDS)(?:\\b|[I|/]))")
     private val AFTER_WORD = Regex("(?<=SERVING|ECHS|CADET|STAFF|FAMS|OFFRS)[I|](?=[\\s)/])")
 
+    // ---- General letter / digit mix-ups in CAPITALS text ----------------------------------
+    private val PIPE_IN_WORD = Regex("(?<=[A-Z-])\\|(?=[A-Z])|(?<=[A-Z])\\|(?=[A-Z-])")     // |CU -> ICU
+    private val ZERO_IN_WORD = Regex("(?<=[A-Z]{2})0(?=[A-Z])|(?<=[A-Z])0(?=[A-Z]{2})")        // HO0GLY -> HOOGLY
+    private val REPORT_LABELS = listOf(
+        // misread label -> correct label (only when followed by "-" or ":")
+        Regex("\\b(?:D|T|M|P)O[1Il|]?(?=\\s*[-:])") to null,    // DO1-, TO-, PO- -> DOI-, TOI-, POI-
+        Regex("\\bEMN(?=\\s*[-:])") to "FMN",
+        Regex("\\bFMM(?=\\s*[-:])") to "FMN",
+        Regex("\\bDIA(?=\\s*[-:])") to "DIAG",
+        Regex("\\bDIAG\\.(?=\\s)") to "DIAG-",
+        Regex("\\bUNTI(?=\\s*[-:])") to "UNIT",
+        Regex("\\bRANX(?=\\s*[-:])") to "RANK",
+        Regex("\\bNAMF(?=\\s*[-:])") to "NAME",
+        Regex("\\bWARO(?=\\s*[-:])") to "WARD",
+    )
+    private val HO_TO_HQ = Regex("\\bHO\\b(?=\\s+(?:\\d|[A-Z]{2}\\b))")         // HO 3 SECTOR, HO SC -> HQ
+    private val DIL_SIL = Regex("\\bDI[LUI1|][/Il|1U]?S[IL1|]L\\b")                   // DIUSIL, DILISIL -> DIL/SIL
+    private val SPACED_SLASH = Regex("(?<=\\b(?:MLC|DIL|SIL|SERVING|ECHS|STAFF|FAMS|CADET))\\s+[I|l]\\s+(?=(?:CONNECTING|ECHS|SERVING|SIL|STAFF|CADET|NON)\\b)")
+
+    /** É -> E etc., only for capital letters (reports are in CAPITALS). */
+    private fun stripCapitalAccents(t: String): String = buildString(t.length) {
+        for (ch in t) {
+            if (ch.isUpperCase() && ch.code > 127) {
+                val base = java.text.Normalizer.normalize(ch.toString(), java.text.Normalizer.Form.NFD)[0]
+                append(if (base in 'A'..'Z') base else ch)
+            } else append(ch)
+        }
+    }
+
     fun apply(text: String): String {
-        var t = DATE.replace(text) { "${it.groupValues[1]}/${it.groupValues[2]}/${it.groupValues[3]}" }
+        var t = stripCapitalAccents(text)
+        t = PIPE_IN_WORD.replace(t, "I")
+        t = ZERO_IN_WORD.replace(t, "O")
+        t = DIL_SIL.replace(t, "DIL/SIL")
+        t = SPACED_SLASH.replace(t, " / ")
+        for ((re, fix) in REPORT_LABELS) {
+            t = re.replace(t) { m -> fix ?: (m.value.first() + "OI") }
+        }
+        t = HO_TO_HQ.replace(t, "HQ")
+        t = DATE.replace(t) { "${it.groupValues[1]}/${it.groupValues[2]}/${it.groupValues[3]}" }
         t = BETWEEN_DIGITS.replace(t, "/")
         t = AFTER_WORD.replace(t, "/")
         t = BEFORE_WORD.replace(t, "/")

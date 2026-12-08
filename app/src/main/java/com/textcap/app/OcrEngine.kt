@@ -22,8 +22,9 @@ import kotlin.coroutines.resumeWithException
  *
  * Accuracy helpers:
  *  - small images / crops are enlarged so letters are big enough to read reliably
- *  - a second pass on a high-contrast greyscale copy is tried, and whichever pass
- *    reads more text is kept (helps faint print and photocopies)
+ *  - two extra passes are tried: a high-contrast greyscale copy (faint print) and a
+ *    cleaned black-and-white copy with grey shading and underlines removed ([ImageFilters]);
+ *    the pass ML Kit is most confident about is kept
  *  - common mistakes ("/" read as "I") are corrected by [OcrFixes]
  */
 object OcrEngine {
@@ -38,11 +39,26 @@ object OcrEngine {
     /** Reads text from an (already cropped / rotated) bitmap. */
     suspend fun recognize(bitmap: Bitmap, mode: LayoutMode = LayoutMode.Paragraphs): String {
         val base = withContext(Dispatchers.Default) { enlarge(bitmap) }
-        val first = process(InputImage.fromBitmap(base, 0))
-        val enhanced = withContext(Dispatchers.Default) { highContrast(base) }
-        val second = runCatching { process(InputImage.fromBitmap(enhanced, 0)) }.getOrNull()
-        // Keep whichever pass found more letters and digits
-        val best = if (second != null && score(second) > score(first) * 1.05) second else first
+        var best = process(InputImage.fromBitmap(base, 0))
+        var bestScore = score(best)
+
+        // Pass 2: high contrast (faint print, photocopies)
+        runCatching {
+            val enhanced = withContext(Dispatchers.Default) { highContrast(base) }
+            val t = process(InputImage.fromBitmap(enhanced, 0))
+            enhanced.recycle()
+            val sc = score(t)
+            if (sc > bestScore * 1.03) { best = t; bestScore = sc }
+        }
+        // Pass 3: cleaned page — grey shading, shadows, underlines and strike-throughs removed
+        runCatching {
+            val clean = withContext(Dispatchers.Default) { cleaned(base) }
+            val t = process(InputImage.fromBitmap(clean, 0))
+            clean.recycle()
+            val sc = score(t)
+            if (sc > bestScore * 1.03) { best = t; bestScore = sc }
+        }
+        if (base !== bitmap) base.recycle()
 
         val lines = best.textBlocks.flatMapIndexed { bi, block ->
             block.lines.map { l ->
@@ -58,7 +74,24 @@ object OcrEngine {
         return OcrFixes.apply(text)
     }
 
-    private fun score(t: Text) = t.text.count { it.isLetterOrDigit() }
+    /** Confidence-weighted amount of text: rewards passes that read more, and read it more surely. */
+    private fun score(t: Text): Double = t.textBlocks.sumOf { b ->
+        b.lines.sumOf { l ->
+            val n = l.text.count { it.isLetterOrDigit() }
+            val c = l.confidence.toDouble().takeIf { it > 0 } ?: 0.5
+            n * c * c
+        }
+    }
+
+    /** Black-and-white copy with shading and lines removed (see [ImageFilters]). */
+    private fun cleaned(b: Bitmap): Bitmap {
+        val w = b.width
+        val h = b.height
+        val px = IntArray(w * h)
+        b.getPixels(px, 0, w, 0, 0, w, h)
+        val out = ImageFilters.cleanDocument(px, w, h)
+        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+    }
 
     private suspend fun process(image: InputImage): Text = suspendCancellableCoroutine { cont ->
         recognizer.process(image)
