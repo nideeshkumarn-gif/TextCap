@@ -51,7 +51,8 @@ object TextReflow {
             val newPara = when {
                 p == null -> true
                 LIST_START.containsMatchIn(text) -> true
-                p.text.trimEnd().endsWith(":") -> true
+                p.text.trimEnd().endsWith(":") &&
+                    p.right < (blockRight[p.block] ?: p.right) - h * 3 -> true       // short "Heading:" line
                 line.block != p.block ->
                     // new block: continue only if the sentence clearly runs on
                     SENTENCE_END.containsMatchIn(p.text.trimEnd()) || !text.first().isLowerCase()
@@ -65,8 +66,14 @@ object TextReflow {
                 paras += StringBuilder(text)
             } else {
                 val sb = paras.last()
+                // a full-width line ending in ":" is almost always a misread line-end hyphen
+                if (sb.endsWith(":") && text.first().isUpperCase() && sb.length > 1 && sb[sb.length - 2].isUpperCase()) {
+                    sb.setLength(sb.length - 1); sb.append('-')
+                }
                 val endsWithHyphen = sb.endsWith("-") && sb.length > 1 && sb[sb.length - 2].isLetter()
-                if (endsWithHyphen && text.first().isLowerCase()) {
+                if (endsWithHyphen && sb[sb.length - 2].isUpperCase() && text.first().isUpperCase()) {
+                    sb.append(text)                  // CAPITALS: keep the hyphen ("NAME-PRASANTA", "BURN-SECOND")
+                } else if (endsWithHyphen && text.first().isLowerCase()) {
                     sb.setLength(sb.length - 1)      // re-join a word broken across lines
                     sb.append(text)
                 } else {

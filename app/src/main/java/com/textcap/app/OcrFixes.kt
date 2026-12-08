@@ -66,8 +66,55 @@ object OcrFixes {
         }
     }
 
+    // ---- Reports written in CAPITALS --------------------------------------------------------
+    private const val LABELS = "AGE|NO|RANK|NAME|UNIT|FMN|DIAG|DOA|WARD|DOI|TOI|MOI|POI|PS|DISTT|STATE|PIN"
+    // "27 YRS NO-" / "KARAN) AGE-" -> add the missing comma before a field label
+    private val MISSING_COMMA = Regex("([A-Za-z0-9)\\]])[ \\t]+(?=(?:$LABELS)\\s*-)")
+    // "14444838M. RANK-" / "HRS.REMOVED" -> a full stop read where the comma was
+    private val DOT_FOR_COMMA = Regex("([A-Za-z0-9)\\]])\\.\\s*(?=(?:(?:$LABELS)\\s*-|REMOVED\\s+FROM|AND\\s+REMOVED))")
+    private val NOT_BEFORE_LABEL = setOf("MLC", "REG", "REGN", "IP", "OP", "CR", "UHID", "SL", "SER", "S")
+
+    /** Words in these reports, for repairing one-letter misreads (same length, look-alike letters). */
+    private val REPORT_WORDS = listOf(
+        "SERVING", "ECHS", "DIAG", "WARD", "SELF", "RANK", "NAME", "UNIT", "ARTY", "REGT", "DISTT", "STATE",
+        "FRESH", "PLACED", "REMOVED", "CONNECTING", "ENTITLED", "INITIATED", "ROOM", "SECTOR", "FORCE",
+        "OFFRS", "CADET", "STAFF", "MORNING", "EVENING", "REPORT", "INJURY", "FRACTURE", "HYPERTENSION",
+    )
+    private val LOOKALIKE = listOf("IJL1|!", "COGE0Q", "HI", "EF", "QO0D", "S5", "G6C", "B8", "RP", "WV", "MN", "UV")
+    private fun lookalike(a: Char, b: Char) = a == b || LOOKALIKE.any { a in it && b in it }
+
+    private fun repairWord(word: String): String {
+        if (word.length < 4) return word
+        val u = word.uppercase()
+        if (u in REPORT_WORDS) return u.takeIf { word.any { it.isLowerCase() } } ?: word
+        val hits = REPORT_WORDS.filter { cand ->
+            cand.length == u.length && u.indices.count { u[it] != cand[it] } == 1 &&
+                u.indices.all { lookalike(u[it], cand[it]) }
+        }
+        return if (hits.size == 1) hits[0] else word
+    }
+
+    private fun isCapsDocument(t: String): Boolean {
+        val letters = t.filter { it.isLetter() }
+        return letters.length > 40 && letters.count { it.isUpperCase() } >= letters.length * 0.8
+    }
+
+    private fun fixCapsDocument(text: String): String {
+        var t = text.replace("(©)", "(c)").replace("©", "C")
+        t = Regex("V[wW](?=[A-Z])").replace(t, "W")                       // VwD -> WD
+        t = Regex("[A-Za-z][A-Za-z0-9|]{3,}").replace(t) { repairWord(it.value) }   // DJAG -> DIAG, EoHS -> ECHS
+        t = Regex("(?<=[A-Z])[a-z](?=[A-Z])").replace(t) { it.value.uppercase() }   // stray lower-case letter
+        t = DOT_FOR_COMMA.replace(t) { "${it.groupValues[1]}, " }
+        t = MISSING_COMMA.replace(t) { m ->
+            val before = t.substring(0, m.range.first + 1).takeLastWhile { it.isLetterOrDigit() }.uppercase()
+            if (before in NOT_BEFORE_LABEL) m.value else "${m.groupValues[1]}, "
+        }
+        return t
+    }
+
     fun apply(text: String): String {
         var t = stripCapitalAccents(text)
+        if (isCapsDocument(t)) t = fixCapsDocument(t)
         t = PIPE_IN_WORD.replace(t, "I")
         t = ZERO_IN_WORD.replace(t, "O")
         t = DIL_SIL.replace(t, "DIL/SIL")
