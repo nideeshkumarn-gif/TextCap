@@ -12,8 +12,21 @@ android {
         applicationId = "com.textcap.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        // On GitHub, each build gets a higher version number automatically
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = if (run != null) 100 + run else 2
+        versionName = if (run != null) "2.$run" else "2.0"
+    }
+
+    // One fixed signing key (app/debug.keystore) for builds on GitHub and on the PC,
+    // so every new APK installs over the previous one.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

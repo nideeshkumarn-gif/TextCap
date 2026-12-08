@@ -13,7 +13,12 @@ formats daily reports for WhatsApp, and writes clinical histories with Gemini.
 - Save / share as .txt or Word (.docx), Send to WhatsApp, upload to Google Drive
 - Inter font bundled (see INTER-FONT-LICENSE.txt, SIL Open Font License)
 
-## Build
+## Get the APK (no PC needed)
+Every push to `main` is built by GitHub Actions (`.github/workflows/build-apk.yml`).
+Download the newest APK on the phone from **Releases → latest → TextCap-build-N.apk**.
+Builds are signed with `app/debug.keystore` (debug key, same on GitHub and PC) so each APK installs over the last.
+
+## Build on the PC
 Android Studio → Git → Pull → Build → Build APK(s).
 APK: `app/build/outputs/apk/debug/app-debug.apk`. minSdk 28.
 
