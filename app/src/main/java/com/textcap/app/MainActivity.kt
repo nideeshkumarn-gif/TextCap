@@ -704,9 +704,11 @@ fun TextCapScreen() {
                                     onClick = {
                                         aiMenu = false
                                         applyWithUndo("Formatted as daily report") {
-                                            val out = ReportFormatter.format(text)
+                                            // Bold shown as real bold (no asterisks); numbered titles underlined.
+                                            // "Send to WhatsApp" / "Copy for WhatsApp" add the asterisks back.
+                                            val (out, styled) = InlineSpans.fromWhatsApp(ReportFormatter.format(text))
                                             formats = List(out.split('\n').size) { ParaFormat.Default }
-                                            spans = emptyList()
+                                            spans = styled
                                             field = TextFieldValue(out, TextRange(0))
                                             entryKind = "Daily report"
                                         }
@@ -809,6 +811,15 @@ fun TextCapScreen() {
                                         onClick = {
                                             shareMenu = false
                                             shareToWhatsApp(context, InlineSpans.whatsAppText(doc()))
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Copy for WhatsApp (keeps bold)") },
+                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                                        onClick = {
+                                            shareMenu = false
+                                            clipboard.setText(AnnotatedString(InlineSpans.whatsAppText(doc())))
+                                            toast("Copied — paste into WhatsApp")
                                         }
                                     )
                                     DropdownMenuItem(

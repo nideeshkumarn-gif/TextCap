@@ -166,6 +166,39 @@ object InlineSpans {
         return normalize(list.map { InlineSpan(mapStart(it.start), mapEnd(it.end), it.style) }, new.length)
     }
 
+    private val STAR_BOLD = Regex("\\*([^*\\n]*[^*\\s][^*\\n]*?)\\*")
+
+    /**
+     * Turns WhatsApp-style "*bold*" markup into real bold: asterisks removed, bold kept as spans.
+     * Lines starting with a section number like "(1)" are also underlined.
+     */
+    fun fromWhatsApp(marked: String, underlineNumberedTitles: Boolean = true): Pair<String, List<InlineSpan>> {
+        val out = StringBuilder()
+        val spans = ArrayList<InlineSpan>()
+        var last = 0
+        for (m in STAR_BOLD.findAll(marked)) {
+            out.append(marked, last, m.range.first)
+            val start = out.length
+            out.append(m.groupValues[1])
+            spans += InlineSpan(start, out.length, InlineStyle.Bold)
+            last = m.range.last + 1
+        }
+        out.append(marked, last, marked.length)
+        val text = out.toString()
+        if (underlineNumberedTitles) {
+            var pos = 0
+            for (line in text.split('\n')) {
+                if (Regex("^\\s*\\(\\d{1,2}\\)").containsMatchIn(line) && line.isNotBlank()) {
+                    val a = pos + (line.length - line.trimStart().length)
+                    val b = pos + line.trimEnd().length
+                    if (b > a) spans += InlineSpan(a, b, InlineStyle.Underline)
+                }
+                pos += line.length + 1
+            }
+        }
+        return text to normalize(spans, text.length)
+    }
+
     /** Text for WhatsApp: list labels kept, bold words/paragraphs wrapped in *asterisks*. */
     fun whatsAppText(doc: Doc): String {
         val lines = doc.text.split('\n')
