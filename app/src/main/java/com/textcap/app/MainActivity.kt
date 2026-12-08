@@ -707,7 +707,9 @@ fun TextCapScreen() {
                                         applyWithUndo("Formatted as daily report") {
                                             // Bold shown as real bold (no asterisks); numbered titles underlined.
                                             // "Send to WhatsApp" / "Copy for WhatsApp" add the asterisks back.
-                                            val (out, styled) = InlineSpans.fromWhatsApp(ReportFormatter.format(text))
+                                            val (out, styled) = InlineSpans.fromWhatsApp(
+                                                ReportFormatter.format(text, prefs.reportHeader, prefs.reportFooter)
+                                            )
                                             formats = List(out.split('\n').size) { ParaFormat.Default }
                                             spans = styled
                                             field = TextFieldValue(out, TextRange(0))

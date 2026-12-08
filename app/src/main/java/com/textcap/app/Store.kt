@@ -120,6 +120,15 @@ class AppPrefs(ctx: Context) {
         get() = p.getBoolean("autoDrive", false)
         set(v) = p.edit().putBoolean("autoDrive", v).apply()
 
+    /** Text added at the start / end of every formatted daily report. */
+    var reportHeader: String
+        get() = p.getString("reportHeader", null) ?: ReportFormatter.DEFAULT_HEADER
+        set(v) = p.edit().putString("reportHeader", v).apply()
+
+    var reportFooter: String
+        get() = p.getString("reportFooter", null) ?: ReportFormatter.DEFAULT_FOOTER
+        set(v) = p.edit().putString("reportFooter", v).apply()
+
     var themeMode: ThemeMode
         get() = p.getString("themeMode", null)?.let { s -> ThemeMode.entries.firstOrNull { it.name == s } } ?: ThemeMode.System
         set(v) = p.edit().putString("themeMode", v.name).apply()

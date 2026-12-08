@@ -389,11 +389,14 @@ fun SettingsScreen(prefs: AppPrefs, onBack: () -> Unit) {
     var layout by remember { mutableStateOf(prefs.layoutMode) }
     var slashWords by remember { mutableStateOf(prefs.slashWords) }
     var caps by remember { mutableStateOf(prefs.extraCaps) }
+    var reportHeader by remember { mutableStateOf(prefs.reportHeader) }
+    var reportFooter by remember { mutableStateOf(prefs.reportFooter) }
     var showKey by remember { mutableStateOf(false) }
 
     fun saveAndBack() {
         prefs.apiKey = apiKey; prefs.model = model; prefs.autoDrive = autoDrive
-        prefs.cropFirst = cropFirst; prefs.extraCaps = caps; prefs.layoutMode = layout; prefs.slashWords = slashWords
+        prefs.cropFirst = cropFirst; prefs.extraCaps = caps
+        prefs.reportHeader = reportHeader; prefs.reportFooter = reportFooter; prefs.layoutMode = layout; prefs.slashWords = slashWords
         OcrFixes.extraTerms = prefs.slashWordList()
         ReportFormatter.extraCaps = prefs.extraCapsSet()
         onBack()
@@ -480,6 +483,26 @@ fun SettingsScreen(prefs: AppPrefs, onBack: () -> Unit) {
             Hint("Files go to the \"${DriveUploader.FOLDER_NAME}\" folder. You can also use Save → Google Drive on any document. The first upload asks you to choose your Google account.")
 
             Section("Daily report formatter")
+            OutlinedTextField(
+                reportHeader, { reportHeader = it },
+                label = { Text("Start of report") },
+                minLines = 6,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Hint("{SESSION} becomes MORNING or EVENING, {date} becomes the report date (e.g. 7 December 2026). " +
+                "Fill the __ figures in the report before sending. Use *text* for bold.")
+            OutlinedTextField(
+                reportFooter, { reportFooter = it },
+                label = { Text("End of report") },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = {
+                    reportHeader = ReportFormatter.DEFAULT_HEADER; reportFooter = ReportFormatter.DEFAULT_FOOTER
+                }) { Text("Restore default texts") }
+                TextButton(onClick = { reportHeader = ""; reportFooter = "" }) { Text("Don't add any") }
+            }
             OutlinedTextField(
                 caps, { caps = it },
                 label = { Text("Extra words to keep in CAPITALS") },

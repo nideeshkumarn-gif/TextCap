@@ -249,7 +249,66 @@ object ReportFormatter {
     }
 
     /** Main entry point: raw OCR text in, WhatsApp-ready text out. */
-    fun format(raw: String): String {
+    /** Default text put at the start of the formatted report ({SESSION} and {date} are filled in). */
+    const val DEFAULT_HEADER = "Jai Hind Sir\n\n{SESSION} REPORT as on {date}\n\nAvl beds: 760\nRemd: __\nNew admission: __\n" +
+        "Discharge: __\nBed occupancy: __%\nDeath- __\nMLC- __\nAir evacuation -Nil\nHospital staff- __"
+
+    /** Default text put at the end of the formatted report. */
+    const val DEFAULT_FOOTER = "Regards\nLt Col Harish Kumar P\nDMO"
+
+    private val MONTHS = listOf(
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    )
+
+    /** "AS ON - 07/12/2026" -> "7 December 2026" (today's date if the report has none). */
+    fun reportDate(raw: String): String {
+        val m = Regex("AS\\s*ON\\s*[-:]?\\s*(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{2,4})", RegexOption.IGNORE_CASE).find(raw)
+        val (d, mo, y) = if (m != null) {
+            val yy = m.groupValues[3].toInt().let { if (it < 100) 2000 + it else it }
+            Triple(m.groupValues[1].toInt(), m.groupValues[2].toInt(), yy)
+        } else {
+            val c = java.util.Calendar.getInstance()
+            Triple(c.get(java.util.Calendar.DAY_OF_MONTH), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.YEAR))
+        }
+        return if (mo in 1..12) "$d ${MONTHS[mo - 1]} $y" else "$d/$mo/$y"
+    }
+
+    /** MORNING or EVENING: from the report title, else from the time of day (before 3 pm = morning). */
+    fun reportSession(raw: String): String {
+        val title = raw.lineSequence().firstOrNull { Regex("REPORT", RegexOption.IGNORE_CASE).containsMatchIn(it) }?.uppercase() ?: ""
+        val morning = "MORNING" in title
+        val evening = "EVENING" in title
+        return when {
+            morning && !evening -> "MORNING"
+            evening && !morning -> "EVENING"
+            else -> if (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 15) "MORNING" else "EVENING"
+        }
+    }
+
+    private fun fillTemplate(t: String, raw: String): String {
+        val session = reportSession(raw)
+        return t.replace("{SESSION}", session)
+            .replace("{Session}", session.lowercase().replaceFirstChar { it.uppercase() })
+            .replace("{session}", session.lowercase())
+            .replace("{date}", reportDate(raw))
+    }
+
+    /**
+     * Formats the report and wraps it in the start / end texts.
+     * The report's own title, greeting and sign-off are dropped so nothing appears twice.
+     */
+    fun format(raw: String, header: String, footer: String): String {
+        val body = format(raw, dropTitle = header.isNotBlank(), dropSignOff = footer.isNotBlank()).trim()
+        val parts = listOfNotNull(
+            fillTemplate(header, raw).trim().takeIf { it.isNotEmpty() },
+            body.takeIf { it.isNotEmpty() },
+            fillTemplate(footer, raw).trim().takeIf { it.isNotEmpty() },
+        )
+        return parts.joinToString("\n\n") + "\n"
+    }
+
+    fun format(raw: String, dropTitle: Boolean = false, dropSignOff: Boolean = false): String {
         val lines = raw.replace("\r", "").replace("*", "").split("\n")
         val tailIndex = lines.indexOfFirst { Regex("\\s*(REGARDS|WITH REGARDS|THANKS)", RegexOption.IGNORE_CASE).containsMatchIn(it.take(20)) && it.trim().length < 20 }
             .let { if (it < 0) lines.size else it }
@@ -286,9 +345,12 @@ object ReportFormatter {
                     out += ""; out += formatHeader(sec.groupValues[1], sec.groupValues[2])
                 }
                 Regex("REPORT", RegexOption.IGNORE_CASE).containsMatchIn(seg) -> {
-                    val s = smartCase(tidy(seg), true).replace(" As On", " as on").replace(" - ", " ")
-                    out += ""; out += "*$s*"
+                    if (!dropTitle) {
+                        val s = smartCase(tidy(seg), true).replace(" As On", " as on").replace(" - ", " ")
+                        out += ""; out += "*$s*"
+                    }
                 }
+                dropTitle && Regex("^\\s*JAI\\s+HIND", RegexOption.IGNORE_CASE).containsMatchIn(seg) -> {}
                 Regex("^TOTAL", RegexOption.IGNORE_CASE).containsMatchIn(seg) -> {
                     if (out.isEmpty() || !out.last().startsWith("Total")) out += ""
                     out += smartCase(seg).replace(Regex("\\s+"), " ")
@@ -296,7 +358,7 @@ object ReportFormatter {
                 else -> out += smartCase(tidy(seg), true)
             }
         }
-        if (tail.isNotEmpty()) {
+        if (tail.isNotEmpty() && !dropSignOff) {
             out += ""
             tail.filter { it.isNotBlank() }.forEach { out += smartCase(tidy(it), true).replace(" Of ", " of ") }
         }
