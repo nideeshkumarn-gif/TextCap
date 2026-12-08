@@ -3,6 +3,10 @@
 package com.textcap.app
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.TextField
@@ -408,6 +412,33 @@ fun SettingsScreen(prefs: AppPrefs, onBack: () -> Unit) {
             Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Section("Appearance")
+            Text("Mode", style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { m ->
+                    FilterChip(
+                        selected = ThemeState.mode == m,
+                        onClick = { ThemeState.mode = m; prefs.themeMode = m },
+                        label = { Text(m.label) }
+                    )
+                }
+            }
+            Hint("Auto follows the phone's light/dark setting. Choose Dark for night use regardless of the phone.")
+            Text("Colour theme", style = MaterialTheme.typography.bodyLarge)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                AppPalette.entries.forEach { pal ->
+                    PaletteSwatch(pal, selected = ThemeState.palette == pal) {
+                        ThemeState.palette = pal; prefs.palette = pal
+                    }
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+                Hint("Wallpaper colours need Android 12 or newer; Ink blue is used instead.")
+            }
+
             Section("Scanning")
             SwitchRow("Crop each image before reading", cropFirst) { cropFirst = it }
             Text("Text layout after scanning", style = MaterialTheme.typography.bodyLarge)
@@ -456,6 +487,37 @@ fun SettingsScreen(prefs: AppPrefs, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+@Composable
+private fun PaletteSwatch(pal: AppPalette, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(4.dp)
+    ) {
+        val fill = if (pal == AppPalette.Wallpaper)
+            Brush.sweepGradient(listOf(Color(0xFFE8A0BF), Color(0xFF9EC2FF), Color(0xFFA8E6CF), Color(0xFFFFD59E), Color(0xFFE8A0BF)))
+        else Brush.linearGradient(listOf(pal.seed, pal.seed))
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(fill)
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) Icon(
+                Icons.Outlined.Check, null,
+                tint = if (pal == AppPalette.Wallpaper) Color.Black else Color.White
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(pal.label, style = MaterialTheme.typography.labelSmall)
     }
 }
 

@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppPrefs(this).let { ThemeState.mode = it.themeMode; ThemeState.palette = it.palette }
         setContent { TextCapTheme { TextCapScreen() } }
     }
 }

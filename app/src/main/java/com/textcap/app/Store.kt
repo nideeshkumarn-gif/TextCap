@@ -120,6 +120,14 @@ class AppPrefs(ctx: Context) {
         get() = p.getBoolean("autoDrive", false)
         set(v) = p.edit().putBoolean("autoDrive", v).apply()
 
+    var themeMode: ThemeMode
+        get() = p.getString("themeMode", null)?.let { s -> ThemeMode.entries.firstOrNull { it.name == s } } ?: ThemeMode.System
+        set(v) = p.edit().putString("themeMode", v.name).apply()
+
+    var palette: AppPalette
+        get() = p.getString("palette", null)?.let { s -> AppPalette.entries.firstOrNull { it.name == s } } ?: AppPalette.Wallpaper
+        set(v) = p.edit().putString("palette", v.name).apply()
+
     /** How scanned text is arranged (paragraphs / keep lines / keep layout). */
     var layoutMode: LayoutMode
         get() = p.getString("layoutMode", null)
