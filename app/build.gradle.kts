@@ -12,10 +12,14 @@ android {
         applicationId = "com.textcap.app"
         minSdk = 28
         targetSdk = 35
-        // On GitHub, each build gets a higher version number automatically
-        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-        versionCode = if (run != null) 100 + run else 2
-        versionName = if (run != null) "2.$run" else "2.0"
+        // Version number = minutes since 1 Jan 2025, so every build (GitHub or PC) is newer than the
+        // last and installs over it as a normal update — documents and settings are kept.
+        val minutes = ((System.currentTimeMillis() - 1735689600000L) / 60000L).toInt()
+        versionCode = 1000 + minutes
+        val stamp = java.text.SimpleDateFormat("yyyy.MM.dd-HHmm", java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata") }
+            .format(java.util.Date())
+        versionName = "2.$stamp"
     }
 
     // One fixed signing key (app/debug.keystore) for builds on GitHub and on the PC,
