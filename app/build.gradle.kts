@@ -1,3 +1,8 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,9 +21,9 @@ android {
         // last and installs over it as a normal update — documents and settings are kept.
         val minutes = ((System.currentTimeMillis() - 1735689600000L) / 60000L).toInt()
         versionCode = 1000 + minutes
-        val stamp = java.text.SimpleDateFormat("yyyy.MM.dd-HHmm", java.util.Locale.US)
-            .apply { timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata") }
-            .format(java.util.Date())
+        val fmt = SimpleDateFormat("yyyy.MM.dd-HHmm", Locale.US)
+        fmt.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"))
+        val stamp = fmt.format(Date())
         versionName = "2.$stamp"
     }
 
